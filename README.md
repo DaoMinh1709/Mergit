@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 ## Devvit React Starter
 
 A starter to build web applications on Reddit's developer platform
@@ -25,3 +26,7 @@ A starter to build web applications on Reddit's developer platform
 - `npm run launch`: Publishes your app for review
 - `npm run login`: Logs your CLI into Reddit
 - `npm run type-check`: Type checks, lints, and prettifies your app
+=======
+# Mergit
+A word game using Devvit
+>>>>>>> 12502447c1c5858ba0856007654794d231a3f446
