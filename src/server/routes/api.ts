@@ -1,20 +1,15 @@
 import { Hono } from 'hono';
-import { context, redis } from '@devvit/web/server';
+import { context } from '@devvit/web/server';
 import type {
   ErrorResponse,
-  GameState,
   MergeRequest,
   MergeResponse,
   PuzzleView,
   TodayResponse,
 } from '../../shared/api';
-import { applyMerge, newGame, type Puzzle } from '../core/game';
-import { dayKey, puzzleFor } from '../core/puzzles';
-
-const PROGRESS_TTL_SECONDS = 60 * 60 * 24 * 30;
-
-const progressKey = (day: string, userId: string) =>
-  `progress:${day}:${userId}`;
+import { applyMerge, type Puzzle } from '../core/game';
+import { currentDay, loadState, saveState } from '../core/progress';
+import { puzzleFor } from '../core/puzzles';
 
 const toView = (number: number, day: string, puzzle: Puzzle): PuzzleView => ({
   number,
@@ -25,23 +20,6 @@ const toView = (number: number, day: string, puzzle: Puzzle): PuzzleView => ({
   mergeBudget: puzzle.mergeBudget,
 });
 
-const loadState = async (
-  day: string,
-  userId: string,
-  puzzle: Puzzle
-): Promise<GameState> => {
-  const saved = await redis.get(progressKey(day, userId));
-  if (!saved) return newGame(puzzle);
-  const state: GameState = JSON.parse(saved);
-  return state;
-};
-
-const saveState = async (day: string, userId: string, state: GameState) => {
-  const key = progressKey(day, userId);
-  await redis.set(key, JSON.stringify(state));
-  await redis.expire(key, PROGRESS_TTL_SECONDS);
-};
-
 const error = (message: string): ErrorResponse => ({ type: 'error', message });
 
 export const api = new Hono();
@@ -50,7 +28,7 @@ api.get('/puzzle/today', async (c) => {
   const { userId } = context;
   if (!userId) return c.json(error('Log in to Reddit to play.'), 401);
 
-  const day = dayKey(new Date());
+  const day = await currentDay();
   const { number, puzzle } = puzzleFor(day);
   const state = await loadState(day, userId, puzzle);
   return c.json<TodayResponse>({
@@ -69,7 +47,7 @@ api.post('/merge', async (c) => {
     return c.json(error('Send two words to merge.'), 400);
   }
 
-  const day = dayKey(new Date());
+  const day = await currentDay();
   const { puzzle } = puzzleFor(day);
   const state = await loadState(day, userId, puzzle);
   const res = applyMerge(puzzle, state, body.a, body.b);

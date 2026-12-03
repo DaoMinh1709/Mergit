@@ -153,3 +153,7 @@ export const puzzleFor = (day: string): { number: number; puzzle: Puzzle } => {
   if (!puzzle) throw new Error(`No puzzle at index ${index}`);
   return { number, puzzle };
 };
+
+// The day on which puzzle #number is played.
+export const dayForPuzzleNumber = (number: number): string =>
+  dayKey(new Date(Date.parse(LAUNCH_DATE) + (number - 1) * 86_400_000));

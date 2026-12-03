@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { applyMerge, checkPuzzle, newGame, type Puzzle } from './game.ts';
-import { puzzleFor, puzzles } from './puzzles.ts';
+import { dayForPuzzleNumber, puzzleFor, puzzles } from './puzzles.ts';
 
 const rainbow: Puzzle = {
   words: ['water', 'sky', 'sun'],
@@ -95,5 +95,13 @@ describe('puzzleFor', () => {
       puzzleFor('2026-12-03').puzzle,
       puzzleFor('2026-12-13').puzzle
     );
+  });
+});
+
+describe('dayForPuzzleNumber', () => {
+  it('maps puzzle numbers back to their day', () => {
+    assert.equal(dayForPuzzleNumber(1), '2026-12-03');
+    assert.equal(dayForPuzzleNumber(30), '2027-01-01');
+    assert.equal(puzzleFor(dayForPuzzleNumber(7)).number, 7);
   });
 });

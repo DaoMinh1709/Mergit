@@ -25,8 +25,18 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Merggit test: switch day",
+        "description": "Testing only: play any puzzle number",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/switch-day"
       }
     ]
+  },
+  "forms": {
+    "switchDay": "/internal/form/switch-day"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
