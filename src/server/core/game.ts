@@ -44,8 +44,22 @@ export const newGame = (puzzle: Puzzle): GameState => ({
   status: 'playing',
 });
 
-// Only 🟩 merges change the board: the two words become their result.
-// 🟨 and ⬜ merges leave the board as it is but still use up a merge.
+// The puzzle's given words never leave the board, so each can be used again
+// and again. A word made by merging is used up when it is merged.
+export const nextPool = (
+  puzzle: Puzzle,
+  pool: string[],
+  a: string,
+  b: string,
+  result: string
+): string[] => [
+  ...pool.filter((w) => puzzle.words.includes(w) || (w !== a && w !== b)),
+  result,
+];
+
+// Only 🟩 merges change the board: the result joins it, and any made word
+// that went into the merge leaves it. 🟨 and ⬜ merges leave the board as it
+// is but still use up a merge.
 export const applyMerge = (
   puzzle: Puzzle,
   state: GameState,
@@ -71,10 +85,15 @@ export const applyMerge = (
 
   const pool =
     outcome === 'path' && result !== null
-      ? [...state.pool.filter((w) => w !== a && w !== b), result]
+      ? nextPool(puzzle, state.pool, a, b, result)
       : state.pool;
   const mergesLeft = state.mergesLeft - 1;
   const won = outcome === 'path' && result === puzzle.target;
+  const history = [...state.history, record];
+  // The game ends as soon as the merges left can no longer finish the chain:
+  // spare merges are the player's mistakes, and they have run out.
+  const linksToGo =
+    puzzle.depth - history.filter((h) => h.outcome === 'path').length;
 
   return {
     ok: true,
@@ -82,8 +101,8 @@ export const applyMerge = (
     state: {
       pool,
       mergesLeft,
-      history: [...state.history, record],
-      status: won ? 'won' : mergesLeft <= 0 ? 'lost' : 'playing',
+      history,
+      status: won ? 'won' : mergesLeft < linksToGo ? 'lost' : 'playing',
     },
   };
 };
@@ -98,34 +117,53 @@ export const checkPuzzle = (puzzle: Puzzle): string[] => {
     keys.add(key);
   }
 
-  // Play the 🟩 merges until none applies; they must end in the target.
+  const given = new Set(puzzle.words);
+  if (given.size !== puzzle.words.length) {
+    problems.push('a given word is listed twice');
+  }
+  if (given.has(puzzle.target)) {
+    problems.push('the target is one of the given words');
+  }
+
+  // Play each 🟩 merge once, as soon as both its words are on the board.
+  // Every one must get played, and the made words must end as the target.
   const height = new Map<string, number>(puzzle.words.map((w) => [w, 0]));
   let pool = [...puzzle.words];
   const pathRecipes = puzzle.recipes.filter((r) => r.onPath);
-  let merges = 0;
+  const played = new Set<Recipe>();
   let progressed = true;
   while (progressed) {
     progressed = false;
     for (const r of pathRecipes) {
-      if (pool.includes(r.a) && pool.includes(r.b) && r.a !== r.b) {
-        pool = [...pool.filter((w) => w !== r.a && w !== r.b), r.result];
+      if (played.has(r) || r.a === r.b) continue;
+      if (pool.includes(r.a) && pool.includes(r.b)) {
+        pool = nextPool(puzzle, pool, r.a, r.b, r.result);
         height.set(
           r.result,
           Math.max(height.get(r.a) ?? 0, height.get(r.b) ?? 0) + 1
         );
-        merges += 1;
+        played.add(r);
         progressed = true;
       }
     }
   }
+  const merges = played.size;
 
-  if (pool.length !== 1 || pool[0] !== puzzle.target) {
+  const made = pool.filter((w) => !given.has(w));
+  if (made.length !== 1 || made[0] !== puzzle.target) {
     problems.push(
-      `path merges end in [${pool.join(', ')}], not [${puzzle.target}]`
+      `path merges end in [${made.join(', ')}], not [${puzzle.target}]`
     );
   }
-  if (merges !== puzzle.words.length - 1) {
-    problems.push(`${merges} path merges, expected ${puzzle.words.length - 1}`);
+  if (merges !== pathRecipes.length) {
+    problems.push(
+      `${pathRecipes.length - merges} path merges can never be played`
+    );
+  }
+  for (const w of puzzle.words) {
+    if (!pathRecipes.some((r) => r.a === w || r.b === w)) {
+      problems.push(`given word ${w} is never used on the path`);
+    }
   }
   if (merges > puzzle.mergeBudget) {
     problems.push(`needs ${merges} merges, budget is ${puzzle.mergeBudget}`);
