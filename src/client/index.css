@@ -1,1 +1,336 @@
 @import 'tailwindcss';
+
+@font-face {
+  font-family: 'Libre Franklin';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/libre-franklin-latin.woff2') format('woff2');
+}
+
+/* Puzzle-page world: white page, beige word tiles, Wordle's green, yellow
+   and grey for merge outcomes. Reddit orange marks only the target. */
+:root {
+  --ground: #ffffff;
+  --sheet: #ffffff;
+  --ink: #121212;
+  --muted: #5c5c5c;
+  --faint: #a0a0a0;
+  --line: #d3d6da;
+  --tile: #efefe6;
+  --tile-ink: #121212;
+  --pill: #121212;
+  --pill-ink: #ffffff;
+  --dot: #5a594e;
+  --reddit: #ff4500;
+  --reddit-soft: #fff1eb;
+  --hit: #6aaa64;
+  --near: #c9b458;
+  --blank: #787c7e;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #121213;
+    --sheet: #121213;
+    --ink: #f8f8f8;
+    --muted: #a8a8a8;
+    --faint: #6a6a6a;
+    --line: #3a3a3c;
+    --tile: #3a3a3c;
+    --tile-ink: #f8f8f8;
+    --pill: #f8f8f8;
+    --pill-ink: #121213;
+    --dot: #b0afa4;
+    --reddit-soft: #3a1708;
+    --hit: #538d4e;
+    --near: #b59f3b;
+    --blank: #565758;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --font-sans: 'Libre Franklin', 'Helvetica Neue', Arial, sans-serif;
+  --color-ground: var(--ground);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-tile: var(--tile);
+  --color-tile-ink: var(--tile-ink);
+  --color-pill: var(--pill);
+  --color-pill-ink: var(--pill-ink);
+  --color-dot: var(--dot);
+  --color-reddit: var(--reddit);
+  --color-reddit-soft: var(--reddit-soft);
+  --color-hit: var(--hit);
+  --color-near: var(--near);
+  --color-blank: var(--blank);
+}
+
+html {
+  background: var(--ground);
+  font-feature-settings: 'tnum' 1;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* The chain's rail grows down to each new link. */
+.rail-grow {
+  transform-origin: top;
+  animation: rail-grow 520ms var(--ease-out-expo);
+}
+
+.link-enter {
+  animation: link-enter 420ms var(--ease-out-expo);
+}
+
+.cell-in {
+  animation: cell-in 420ms var(--ease-out-expo);
+}
+
+.joint-in {
+  animation: joint-in 520ms var(--ease-out-expo);
+}
+
+.coach {
+  animation: coach-in 480ms var(--ease-out-expo) 400ms backwards;
+}
+
+@keyframes cell-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes joint-in {
+  from {
+    box-shadow: 0 0 0 0 rgb(255 69 0 / 0.5);
+    transform: scale(0.6);
+  }
+  to {
+    box-shadow: 0 0 0 10px rgb(255 69 0 / 0);
+  }
+}
+
+@keyframes coach-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes rail-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes link-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* Word tiles: draggable with touch and mouse. */
+.tile {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  transition:
+    transform 160ms var(--ease-out-expo),
+    background-color 160ms var(--ease-out-expo),
+    border-color 160ms var(--ease-out-expo),
+    box-shadow 200ms var(--ease-out-expo);
+}
+
+.tile:disabled {
+  cursor: default;
+}
+
+/* While dragged, the transform is written by script each frame. */
+.tile.tile-lifted {
+  position: relative;
+  z-index: 50;
+  cursor: grabbing;
+  /* See-through enough to show the target lighting up underneath. */
+  opacity: 0.88;
+  transition:
+    box-shadow 200ms var(--ease-out-expo),
+    background-color 160ms var(--ease-out-expo);
+  box-shadow:
+    0 14px 28px -6px rgb(0 0 0 / 0.25),
+    0 4px 10px -2px rgb(0 0 0 / 0.12);
+}
+
+/* A drop target under the dragged tile. */
+.tile.tile-target {
+  transform: scale(1.08);
+}
+
+/* Both tiles of a merge in progress. */
+.tile.tile-fusing {
+  animation: tile-fuse 520ms var(--ease-out-expo) infinite alternate;
+}
+
+/* A word that was just made. */
+.tile.tile-pop {
+  animation: tile-pop 460ms var(--ease-out-expo);
+}
+
+/* A merge that made nothing on today's path. */
+.tile.tile-shake {
+  animation: tile-shake 380ms var(--ease-out-expo);
+}
+
+/* What a decoy merge made, rising off the target and fading. */
+.ghost {
+  animation: ghost-rise 1300ms var(--ease-out-expo) forwards;
+}
+
+.status-enter {
+  animation: status-enter 280ms var(--ease-out-expo);
+}
+
+@keyframes tile-fuse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.94);
+  }
+}
+
+@keyframes tile-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+    box-shadow: 0 0 0 0 rgb(255 69 0 / 0.45);
+  }
+  60% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 14px rgb(255 69 0 / 0);
+  }
+}
+
+@keyframes tile-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px) rotate(-2deg);
+  }
+  40% {
+    transform: translateX(6px) rotate(1.5deg);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes ghost-rise {
+  0% {
+    transform: translate(-50%, 0) scale(0.9);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, -10px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -34px) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes status-enter {
+  from {
+    transform: translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Fewer moving parts, same feedback: colour and fades stay. */
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .tile.tile-lifted {
+    transition:
+      background-color 160ms linear,
+      border-color 160ms linear;
+  }
+  .tile.tile-target {
+    transform: none;
+  }
+  .tile.tile-fusing {
+    animation: tile-fade 520ms linear infinite alternate;
+  }
+  .tile.tile-pop {
+    animation: tile-fade-in 300ms linear;
+  }
+  .tile.tile-shake {
+    animation: none;
+  }
+  .ghost {
+    animation: ghost-fade 1300ms linear forwards;
+  }
+  .status-enter,
+  .cell-in,
+  .joint-in,
+  .coach,
+  .rail-grow,
+  .link-enter {
+    animation: none;
+  }
+  @keyframes tile-fade {
+    to {
+      opacity: 0.6;
+    }
+  }
+  @keyframes tile-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes ghost-fade {
+    0% {
+      transform: translate(-50%, -20px);
+      opacity: 1;
+    }
+    100% {
+      transform: translate(-50%, -20px);
+      opacity: 0;
+    }
+  }
+}
