@@ -32,32 +32,63 @@ describe('applyMerge', () => {
       ['sun', 'rain'],
     ]);
     assert.equal(state.status, 'won');
-    assert.deepEqual(state.pool, ['rainbow']);
+    assert.deepEqual(state.pool, ['water', 'sky', 'sun', 'rainbow']);
     assert.deepEqual(
       state.history.map((h) => h.outcome),
       ['path', 'path']
     );
   });
 
-  it('keeps the board on a decoy or no reaction, but uses a merge', () => {
-    const state = play(rainbow, [
-      ['sun', 'water'],
-      ['sun', 'sky'],
+  it('keeps the given words and uses up made words', () => {
+    const afterRain = play(rainbow, [['sky', 'water']]);
+    assert.deepEqual(afterRain.pool, ['water', 'sky', 'sun', 'rain']);
+    const afterRainbow = play(rainbow, [
+      ['sky', 'water'],
+      ['sun', 'rain'],
     ]);
+    assert.ok(!afterRainbow.pool.includes('rain'));
+  });
+
+  it('lets a given word be used many times in a chain', () => {
+    const chain: Puzzle = {
+      words: ['small', 'water', 'big'],
+      target: 'lake',
+      depth: 3,
+      mergeBudget: 3,
+      recipes: [
+        { a: 'small', b: 'water', result: 'drop', onPath: true },
+        { a: 'drop', b: 'big', result: 'pond', onPath: true },
+        { a: 'pond', b: 'big', result: 'lake', onPath: true },
+      ],
+    };
+    assert.deepEqual(checkPuzzle(chain), []);
+    const state = play(chain, [
+      ['small', 'water'],
+      ['drop', 'big'],
+      ['pond', 'big'],
+    ]);
+    assert.equal(state.status, 'won');
+    assert.deepEqual(state.pool, ['small', 'water', 'big', 'lake']);
+  });
+
+  it('keeps the board on a decoy, but uses a merge', () => {
+    const state = play(rainbow, [['sun', 'water']]);
     assert.deepEqual(state.pool, ['water', 'sky', 'sun']);
-    assert.equal(state.mergesLeft, 1);
+    assert.equal(state.mergesLeft, 2);
+    assert.equal(state.status, 'playing');
     assert.deepEqual(
       state.history.map((h) => h.outcome),
-      ['off', 'none']
+      ['off']
     );
   });
 
-  it('loses when merges run out', () => {
+  it('loses as soon as the merges left cannot finish the chain', () => {
     const state = play(rainbow, [
       ['sun', 'water'],
       ['sun', 'sky'],
-      ['sky', 'water'],
     ]);
+    assert.equal(state.mergesLeft, 1);
+    assert.equal(state.history.at(-1)?.outcome, 'none');
     assert.equal(state.status, 'lost');
   });
 
@@ -81,9 +112,24 @@ describe('puzzle data', () => {
     });
   }
 
+  it('has 30 days of 5-word puzzles, 6 merges deep', () => {
+    assert.equal(puzzles.length, 30);
+    for (const puzzle of puzzles) {
+      assert.equal(puzzle.words.length, 5, puzzle.target);
+      assert.equal(puzzle.depth, 6, puzzle.target);
+    }
+  });
+
   it('catches a broken puzzle', () => {
     const broken: Puzzle = { ...rainbow, depth: 3, mergeBudget: 1 };
     assert.equal(checkPuzzle(broken).length, 2);
+  });
+
+  it('catches a given word that is never used', () => {
+    const extra: Puzzle = { ...rainbow, words: [...rainbow.words, 'moon'] };
+    assert.deepEqual(checkPuzzle(extra), [
+      'given word moon is never used on the path',
+    ]);
   });
 });
 
@@ -93,7 +139,7 @@ describe('puzzleFor', () => {
     assert.equal(puzzleFor('2026-12-04').number, 2);
     assert.equal(
       puzzleFor('2026-12-03').puzzle,
-      puzzleFor('2026-12-13').puzzle
+      puzzleFor('2027-01-02').puzzle
     );
   });
 });
