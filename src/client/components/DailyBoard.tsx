@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { showToast } from '@devvit/web/client';
+import { canRunAsUser, context, showToast } from '@devvit/web/client';
 import type {
+  DayStats,
   GameState,
   MergeRecord,
   Outcome,
+  PlayerStats,
+  PuzzleRating,
   PuzzleView,
 } from '../../shared/api';
+import { shareLines } from '../../shared/share';
 import { useDragMerge } from '../hooks/useDragMerge';
+import type { ActionResult } from '../hooks/useGame';
 import { buzz, isMuted, playSfx, setMuted } from '../sound';
-
-const EMOJI: Record<Outcome, string> = { path: '🟩', off: '🟨', none: '⬜' };
 
 const SQUARE: Record<Outcome, string> = {
   path: 'bg-hit',
@@ -29,24 +32,35 @@ const MIN_FUSE_MS = 240;
 // Long enough for the slowest effect (the decoy word rising away).
 const EFFECT_MS = 1300;
 const HELP_KEY = 'merggit:help-seen';
+const JOINED_KEY = 'merggit:joined';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const helpSeen = () => {
+const flagSet = (key: string) => {
   try {
-    return localStorage.getItem(HELP_KEY) === '1';
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
 };
 
-const markHelpSeen = () => {
+const setFlag = (key: string) => {
   try {
-    localStorage.setItem(HELP_KEY, '1');
+    localStorage.setItem(key, '1');
   } catch {
-    // Storage can be blocked in the iframe; the help just shows again.
+    // Storage can be blocked in the iframe; the hint just shows again.
   }
 };
+
+const toast = (text: string) => {
+  try {
+    showToast(text);
+  } catch {
+    // Outside Reddit there is no toast.
+  }
+};
+
+const subredditName = () => context?.subredditName ?? 'this subreddit';
 
 const longDate = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -64,16 +78,6 @@ type Effect = {
 };
 
 type Bind = ReturnType<ReturnType<typeof useDragMerge>['bind']>;
-
-const shareText = (puzzle: PuzzleView, state: GameState) => {
-  const score =
-    state.status === 'won'
-      ? `${state.history.length}/${puzzle.mergeBudget}`
-      : `X/${puzzle.mergeBudget}`;
-  return `Merggit #${puzzle.number} ${score}\n${state.history
-    .map((h) => EMOJI[h.outcome])
-    .join('')}`;
-};
 
 const Icon = ({ d, className }: { d: string; className?: string }) => (
   <svg
@@ -343,33 +347,163 @@ const Chain = ({ puzzle, state, head, renderHead }: ChainProps) => {
   );
 };
 
+const Figure = ({ value, label }: { value: string; label: string }) => (
+  <div className="flex min-w-14 flex-col items-center">
+    <dt className="order-2 text-[11px] leading-tight text-muted">{label}</dt>
+    <dd className="order-1 text-xl leading-tight font-extrabold">{value}</dd>
+  </div>
+);
+
+const percent = (part: number, whole: number) =>
+  whole > 0 ? Math.round((part / whole) * 100) : 0;
+
+// Five stars to rate today's puzzle. Choosing again changes the rating.
+const Stars = ({
+  rating,
+  rate,
+}: {
+  rating: PuzzleRating;
+  rate: (stars: number) => Promise<ActionResult>;
+}) => {
+  const [hover, setHover] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const shown = hover || rating.mine || 0;
+  const choose = async (stars: number) => {
+    if (saving) return;
+    setSaving(true);
+    const res = await rate(stars);
+    setSaving(false);
+    if (res.ok) {
+      buzz(8);
+      if (rating.mine === null) toast('Thanks for rating!');
+    } else {
+      playSfx('error');
+      toast(res.message);
+    }
+  };
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <p className="text-xs text-muted">
+        {rating.mine === null ? 'Rate this puzzle' : 'Your rating'}
+        {rating.average !== null && rating.count > 1 && (
+          <>
+            {' '}
+            · {rating.average.toFixed(1)} from {rating.count} players
+          </>
+        )}
+      </p>
+      <div
+        className="flex"
+        role="radiogroup"
+        aria-label="Rate this puzzle"
+        onMouseLeave={() => setHover(0)}
+      >
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            role="radio"
+            aria-checked={rating.mine === n}
+            aria-label={`${n} ${n === 1 ? 'star' : 'stars'}`}
+            disabled={saving}
+            onMouseEnter={() => setHover(n)}
+            onFocus={() => setHover(n)}
+            onBlur={() => setHover(0)}
+            onClick={() => void choose(n)}
+            className={`flex h-9 w-9 items-center justify-center text-2xl leading-none transition-transform active:scale-90 ${
+              n <= shown ? 'text-near' : 'text-line'
+            }`}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+type ResultProps = {
+  puzzle: PuzzleView;
+  state: GameState;
+  stats: PlayerStats;
+  today: DayStats;
+  shared: boolean;
+  rating: PuzzleRating;
+  share: () => Promise<ActionResult>;
+  rate: (stars: number) => Promise<ActionResult>;
+  join: () => Promise<ActionResult>;
+};
+
+// End screen: result, streak, how everyone did, rating, share and join.
 const ResultPanel = ({
   puzzle,
   state,
-}: {
-  puzzle: PuzzleView;
-  state: GameState;
-}) => {
+  stats,
+  today,
+  shared,
+  rating,
+  share,
+  rate,
+  join,
+}: ResultProps) => {
   const [copied, setCopied] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [joined, setJoined] = useState(() => flagSet(JOINED_KEY));
   const won = state.status === 'won';
+
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(shareText(puzzle, state));
+      await navigator.clipboard.writeText(shareLines(puzzle, state).join('\n'));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      try {
-        showToast('Result copied. Paste it in the comments!');
-      } catch {
-        // Outside Reddit there is no toast; the button label says it.
-      }
+      toast('Result copied.');
     } catch {
       playSfx('error');
     }
   };
+
+  const post = async (event: Event) => {
+    if (posting || shared) return;
+    setPosting(true);
+    try {
+      // Reddit asks the player once before the app may comment for them.
+      const allowed = await canRunAsUser(event).catch(() => true);
+      if (!allowed) {
+        toast('Allow Merggit to comment for you to post your result.');
+        return;
+      }
+      const res = await share();
+      if (res.ok) {
+        buzz(12);
+        toast('Your result is in the comments.');
+      } else {
+        playSfx('error');
+        toast(res.message);
+      }
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const subscribe = async () => {
+    const res = await join();
+    if (res.ok) {
+      setJoined(true);
+      setFlag(JOINED_KEY);
+      toast(`Joined r/${subredditName()}.`);
+    } else {
+      toast(res.message);
+    }
+  };
+
   return (
-    <div className="status-enter flex flex-col items-center gap-3 text-center">
+    <div className="status-enter flex flex-col items-center gap-2.5 text-center">
       <p className="text-xl font-extrabold">
         {won ? 'Chain complete!' : 'Next time!'}
+        {stats.streak > 1 && (
+          <span className="ml-2 text-base font-bold text-reddit">
+            🔥 {stats.streak}
+          </span>
+        )}
       </p>
       <ol className="flex gap-1.5" aria-label="Your merges">
         {state.history.map((h, i) => (
@@ -380,40 +514,72 @@ const ResultPanel = ({
           />
         ))}
       </ol>
-      <button
-        onClick={() => void copy()}
-        className="flex h-12 min-w-44 items-center justify-center gap-2 rounded-full bg-pill px-6 text-base font-semibold text-pill-ink transition-opacity hover:opacity-90"
-      >
-        <Icon
-          className="h-[18px] w-[18px]"
-          d={copied ? 'm5 12 5 5L20 7' : 'M9 9h10v10H9zM5 15V5h10'}
+      <dl className="flex gap-2" aria-label="Your stats">
+        <Figure value={String(stats.played)} label="Played" />
+        <Figure value={`${percent(stats.won, stats.played)}%`} label="Win %" />
+        <Figure value={String(stats.streak)} label="Streak" />
+        <Figure value={String(stats.maxStreak)} label="Best" />
+        <Figure
+          value={`${percent(today.won, today.played)}%`}
+          label="Solved today"
         />
-        {copied ? 'Copied' : 'Share result'}
-      </button>
-      <p className="text-xs text-muted">New puzzle tomorrow.</p>
+      </dl>
+      <Stars rating={rating} rate={rate} />
+      <div className="flex items-center gap-2">
+        <button
+          onClick={(e) => void post(e.nativeEvent)}
+          disabled={posting || shared}
+          className="flex h-12 min-w-44 items-center justify-center gap-2 rounded-full bg-pill px-6 text-base font-semibold text-pill-ink transition-opacity hover:opacity-90 disabled:opacity-60"
+        >
+          <Icon
+            className="h-[18px] w-[18px]"
+            d={shared ? 'm5 12 5 5L20 7' : 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5'}
+          />
+          {shared ? 'Posted' : posting ? 'Posting…' : 'Post to comments'}
+        </button>
+        <button
+          onClick={() => void copy()}
+          aria-label={copied ? 'Copied' : 'Copy result'}
+          title="Copy result"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-line transition-colors hover:bg-tile"
+        >
+          <Icon
+            className="h-[18px] w-[18px]"
+            d={copied ? 'm5 12 5 5L20 7' : 'M9 9h10v10H9zM5 15V5h10'}
+          />
+        </button>
+      </div>
+      {joined ? (
+        <p className="text-xs text-muted">New puzzle tomorrow.</p>
+      ) : (
+        <button
+          onClick={() => void subscribe()}
+          className="text-xs font-semibold text-reddit underline-offset-2 hover:underline"
+        >
+          Join r/{subredditName()} for tomorrow&rsquo;s puzzle
+        </button>
+      )}
     </div>
   );
 };
 
 export const DailyBoard = ({
-  puzzle,
-  state,
   busy,
   notice,
   merge,
+  ...result
 }: {
-  puzzle: PuzzleView;
-  state: GameState;
   busy: boolean;
   notice: string | null;
   merge: (a: string, b: string) => Promise<MergeRecord | null>;
-}) => {
+} & ResultProps) => {
+  const { puzzle, state } = result;
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [fusing, setFusing] = useState<[string, string] | null>(null);
   const [effect, setEffect] = useState<Effect | null>(null);
   const [help, setHelp] = useState(
-    () => state.history.length === 0 && !helpSeen()
+    () => state.history.length === 0 && !flagSet(HELP_KEY)
   );
   const playing = state.status === 'playing';
 
@@ -449,7 +615,7 @@ export const DailyBoard = ({
     }
     if (help) {
       setHelp(false);
-      markHelpSeen();
+      setFlag(HELP_KEY);
     }
     const id = Date.now();
     if (record.outcome === 'path' && record.result) {
@@ -601,7 +767,7 @@ export const DailyBoard = ({
             <Mistakes left={lives} total={spare} />
           </>
         ) : (
-          <ResultPanel puzzle={puzzle} state={state} />
+          <ResultPanel {...result} />
         )}
       </section>
     </div>
