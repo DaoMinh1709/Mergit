@@ -38,6 +38,21 @@
   "forms": {
     "switchDay": "/internal/form/switch-day"
   },
+  "permissions": {
+    "redis": true,
+    "reddit": {
+      "enable": true,
+      "scope": "user"
+    }
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-post": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "1 0 * * *"
+      }
+    }
+  },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
   },

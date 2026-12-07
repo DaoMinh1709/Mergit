@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { applyMerge, checkPuzzle, newGame, type Puzzle } from './game.ts';
+import { handmade } from './handmade.ts';
 import { dayForPuzzleNumber, puzzleFor, puzzles } from './puzzles.ts';
 
 const rainbow: Puzzle = {
@@ -112,8 +113,9 @@ describe('puzzle data', () => {
     });
   }
 
-  it('has 30 days of 5-word puzzles, 6 merges deep', () => {
-    assert.equal(puzzles.length, 30);
+  it('has 30 hand-written days, all 5-word puzzles 6 merges deep', () => {
+    assert.equal(handmade.length, 30);
+    assert.ok(puzzles.length > 30);
     for (const puzzle of puzzles) {
       assert.equal(puzzle.words.length, 5, puzzle.target);
       assert.equal(puzzle.depth, 6, puzzle.target);
@@ -137,10 +139,12 @@ describe('puzzleFor', () => {
   it('starts at #1 on launch day and repeats the list', () => {
     assert.equal(puzzleFor('2026-12-03').number, 1);
     assert.equal(puzzleFor('2026-12-04').number, 2);
-    assert.equal(
-      puzzleFor('2026-12-03').puzzle,
-      puzzleFor('2027-01-02').puzzle
-    );
+    const later = new Date(
+      Date.parse('2026-12-03') + puzzles.length * 86_400_000
+    )
+      .toISOString()
+      .slice(0, 10);
+    assert.equal(puzzleFor('2026-12-03').puzzle, puzzleFor(later).puzzle);
   });
 });
 
