@@ -168,6 +168,11 @@ html {
   cursor: default;
 }
 
+/* The chain scrolls, which would clip the green word dragged out of it. */
+.chain-scroll:has(.tile-lifted) {
+  overflow: visible;
+}
+
 /* While dragged, the transform is written by script each frame. */
 .tile.tile-lifted {
   position: relative;
