@@ -727,7 +727,7 @@ export const DailyBoard = ({
       </p>
 
       {/* The chain takes whatever height is left. */}
-      <section className="min-h-0 flex-1 overflow-y-auto py-1 [scrollbar-width:none]">
+      <section className="chain-scroll min-h-0 flex-1 overflow-y-auto py-1 [scrollbar-width:none]">
         <Chain
           puzzle={puzzle}
           state={state}
