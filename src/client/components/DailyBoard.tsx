@@ -632,8 +632,18 @@ export const DailyBoard = ({
     return record.outcome;
   };
 
+  const given = state.pool.filter((w) => puzzle.words.includes(w));
+  const made = state.pool.filter((w) => !puzzle.words.includes(w));
+  const head = made.at(-1) ?? null;
+
   const tap = (word: string) => {
     if (busy || !playing) return;
+    // After the first link every useful merge is the green word plus a given
+    // word, so one tap on a given word adds it to the chain.
+    if (head) {
+      if (word !== head) void runMerge(head, word);
+      return;
+    }
     if (selected === null) {
       playSfx('pick');
       setSelected(word);
@@ -660,9 +670,6 @@ export const DailyBoard = ({
     },
   });
 
-  const given = state.pool.filter((w) => puzzle.words.includes(w));
-  const made = state.pool.filter((w) => !puzzle.words.includes(w));
-  const head = made.at(-1) ?? null;
   const found = state.history.filter((h) => h.outcome === 'path').length;
   const spare = puzzle.mergeBudget - puzzle.depth;
   const lives = Math.max(
@@ -695,7 +702,7 @@ export const DailyBoard = ({
             square: last.outcome,
             text:
               last.outcome === 'path'
-                ? `${last.a} + ${last.b} = ${last.result}`
+                ? `${last.a} + ${last.b} = ${last.result}${playing ? '. Tap a word to add it.' : ''}`
                 : last.outcome === 'off'
                   ? `${last.a} + ${last.b} = ${last.result}. Not on the chain.`
                   : `${last.a} + ${last.b}: nothing happens.`,
