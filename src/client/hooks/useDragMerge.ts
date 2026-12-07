@@ -208,15 +208,21 @@ export const useDragMerge = (options: DragMergeOptions) => {
       onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
         const d = drag.current;
         if (!d || d.pointerId !== e.pointerId) return;
-        endLift(d);
         drag.current = null;
         if (!d.moved) {
+          endLift(d);
           opts.current.onTap(d.word);
           return;
         }
         opts.current.onHover(null);
-        if (d.over) void dropOn(d, d.over, opts.current.onDrop);
-        else settleHome(d.el, liftTransform(d));
+        if (d.over) {
+          // Stays lifted through the flight, so the chain does not clip it.
+          if (d.frame) cancelAnimationFrame(d.frame);
+          void dropOn(d, d.over, opts.current.onDrop).finally(() => endLift(d));
+        } else {
+          endLift(d);
+          settleHome(d.el, liftTransform(d));
+        }
       },
       onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => {
         const d = drag.current;
