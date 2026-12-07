@@ -247,7 +247,7 @@ const Joint = ({
   label: string | null;
   grow: boolean;
 }) => (
-  <div className="relative flex min-h-2.5 w-full flex-1 justify-center">
+  <div className="relative flex min-h-4 w-full flex-1 justify-center">
     <span
       key={state}
       className={`w-0 border-l-2 ${
