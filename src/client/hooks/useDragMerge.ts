@@ -77,7 +77,7 @@ const settleHome = (el: HTMLElement, from: string) => {
 
 const endLift = (d: Drag) => {
   if (d.frame) cancelAnimationFrame(d.frame);
-  d.el.classList.remove('tile-lifted');
+  delete d.el.dataset.lifted;
 };
 
 // Flies the tile into the target, waits for the merge, then shows the result:
@@ -182,7 +182,7 @@ export const useDragMerge = (options: DragMergeOptions) => {
         if (!d.moved) {
           if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
           d.moved = true;
-          d.el.classList.add('tile-lifted');
+          d.el.dataset.lifted = '';
           opts.current.onLift(d.word);
         }
         d.dx = dx;

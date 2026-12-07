@@ -169,12 +169,12 @@ html {
 }
 
 /* The chain scrolls, which would clip the green word dragged out of it. */
-.chain-scroll:has(.tile-lifted) {
+.chain-scroll:has([data-lifted]) {
   overflow: visible;
 }
 
 /* While dragged, the transform is written by script each frame. */
-.tile.tile-lifted {
+.tile[data-lifted] {
   position: relative;
   z-index: 50;
   cursor: grabbing;
@@ -290,7 +290,7 @@ html {
 /* Fewer moving parts, same feedback: colour and fades stay. */
 @media (prefers-reduced-motion: reduce) {
   .tile,
-  .tile.tile-lifted {
+  .tile[data-lifted] {
     transition:
       background-color 160ms linear,
       border-color 160ms linear;
