@@ -217,6 +217,22 @@ api.post('/share', async (c) => {
       text: `${title}\n\n${squares}`,
       runAs: 'USER',
     });
+    // Reddit posts as the app when it can't act for the player, so the
+    // comment would show no sign of who played. Credit the player then.
+    const username = await reddit.getCurrentUsername();
+    if (username && comment.authorName !== username) {
+      console.log(
+        `Result comment ${comment.id} posted as u/${comment.authorName}, not u/${username}`
+      );
+      try {
+        await comment.edit({
+          text: `u/${username}'s result\n\n${title}\n\n${squares}`,
+        });
+      } catch (err) {
+        // The comment is up either way; posting again would duplicate it.
+        console.error('Failed to credit the player in the comment', err);
+      }
+    }
     return c.json<ShareResponse>({ type: 'share', url: comment.url });
   } catch (err) {
     await redis.del(key);
