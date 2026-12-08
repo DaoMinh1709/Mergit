@@ -1,58 +1,93 @@
 # Merggit
 
-A daily word puzzle that runs inside a Reddit post. Merge words by meaning, link by link, until you make today's target.
+**A daily word puzzle that lives inside a Reddit post.**
+
+Merge words by what they mean, one link at a time, until you reach the day's target. Everyone gets the same puzzle, and a new one goes up every day at midnight UTC.
+
+▶ **Play today's puzzle on [r/Merggit](https://www.reddit.com/r/Merggit/)**
+
+---
+
+## The idea
+
+Most daily word games are about spelling. We wanted one about meaning: _sky_ and _water_ make _rain_, _rain_ and _sun_ make _rainbow_.
+
+Every puzzle is a short chain. You start with five words and a target, and each correct merge brings you one step closer:
+
+```
+SKY + WATER → RAIN
+       RAIN + SUN → RAINBOW
+            ...
+                 → TARGET
+```
 
 ## How to play
 
-Every day everyone gets the same puzzle: five given words and a target word.
+1. **Start the chain.** Merge two of the five given words to make the first link.
+2. **Grow it.** Tap a given word, or drag it onto the newest word, to add the next link.
+3. **Reach the target** in six links, using no more than nine merges.
 
-1. Merge two given words to make the first link, for example SKY + WATER = RAIN.
-2. Add one given word at a time to the newest word: tap it, or drag it on.
-3. Reach the target in six links, within nine merges.
+Each merge is scored with a square:
 
-Every merge gets a square, like Wordle:
+| Square | Meaning                                        |
+| :----: | ---------------------------------------------- |
+|   🟩   | On the chain: a step towards the target        |
+|   🟨   | A decoy: a real word, but not on today's path  |
+|   ⬜   | Nothing happens: those two words don't combine |
 
-- 🟩 on the chain: a step towards the target
-- 🟨 decoy: a real word, but not on today's path (the merge is spent)
-- ⬜ nothing happens
+The given words never run out, so the puzzle is about choosing the right word next, not about saving tiles. You have room for three mistakes. When the merges you have left can't finish the chain, the game ends.
 
-Given words never run out. The game ends early once the merges left can't finish the chain.
+When you're done, share your result as a comment on the post:
+
+```
+Merggit #1 7/9
+🟩🟨🟩🟩🟩🟩🟩
+```
 
 ## Features
 
-- A new puzzle post every day at midnight UTC
-- Splash in the feed with your streak and today's solve rate
-- Share your emoji grid as a comment on the post
-- Streaks, stats and 1–5 star puzzle ratings
-- Drag and drop on touch and mouse, keyboard play, sound, haptics and reduced-motion support
+- **A fresh puzzle every day**, posted to the subreddit automatically
+- **Streaks and stats** that follow you from day to day
+- **One-tap sharing** of your result grid as a comment
+- **Community stats**: see how many players solved today's puzzle, and rate it
+- **Made for thumbs and mice**: drag and drop, tap to merge, or play with the keyboard
+- **Small touches**: sound effects (with a mute button), haptics on phones and reduced-motion support
 
-## Built with
+## Under the hood
 
-- [Devvit Web](https://developers.reddit.com/): Reddit's developer platform
-- [React 19](https://react.dev/) and [Tailwind CSS 4](https://tailwindcss.com/) for the client, built with [Vite](https://vite.dev/)
-- [Hono](https://hono.dev/) and Redis for the server
-- TypeScript throughout
+Merggit is a [Devvit Web](https://developers.reddit.com/) app.
 
-## Project layout
+- **Client:** React 19, Tailwind CSS 4 and Vite. A light splash in the feed, and the full game in the expanded view.
+- **Server:** Hono on Reddit's serverless runtime, with Redis for progress, stats and ratings.
+- **Fair by design:** the server checks every merge, so the answers never reach the browser.
+- **Tested puzzles:** every puzzle is checked by code to be winnable within its merge budget.
 
-- `src/client`: the splash (`splash.html`, in the feed) and the game (`game.html`, expanded view)
-- `src/server`: the API, menu items, forms, the daily scheduler and the game rules (`core/`)
-- `src/shared`: the API types shared by client and server
+```
+src/
+├── client/   splash (feed) and game (expanded view)
+├── server/   API, daily scheduler, game rules and puzzles
+└── shared/   types shared by client and server
+```
 
-The server checks every merge. Recipes never reach the browser.
+## Running it locally
 
-## Development
+You'll need Node 22 and a Reddit account connected to [Reddit Developers](https://developers.reddit.com/).
 
-You need Node 22 and a Reddit account connected to Reddit Developers.
+```bash
+npm install
+npm run login   # connect the Devvit CLI to your Reddit account
+npm run dev     # playtest live in your dev subreddit
+```
 
-- `npm run login`: log the CLI into Reddit
-- `npm run dev`: playtest live on Reddit in the dev subreddit
-- `npm run build`: build the client and server
-- `npm run test:unit`: run the unit tests, including a check that every puzzle can be won
-- `npm run test:types`: type-check
-- `npm run lint`: lint
-- `npm run gen:puzzles`: generate puzzles from the recipe book
-- `npm run deploy`: type-check, lint and upload a new version
+| Command               | What it does                                     |
+| --------------------- | ------------------------------------------------ |
+| `npm run dev`         | Playtest on Reddit with live reload              |
+| `npm run build`       | Build the client and server                      |
+| `npm run test:unit`   | Run the tests, including a check of every puzzle |
+| `npm run test:types`  | Type-check                                       |
+| `npm run lint`        | Lint                                             |
+| `npm run gen:puzzles` | Generate new puzzles from the recipe book        |
+| `npm run deploy`      | Check and upload a new version                   |
 
 ## License
 
