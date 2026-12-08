@@ -137,13 +137,13 @@ describe('puzzle data', () => {
 
 describe('puzzleFor', () => {
   it('starts at #1 on launch day and repeats the list', () => {
-    assert.equal(puzzleFor('2026-12-03').number, 1);
-    assert.equal(puzzleFor('2026-12-04').number, 2);
+    assert.equal(puzzleFor('2026-12-08').number, 1);
+    assert.equal(puzzleFor('2026-12-09').number, 2);
     const later = new Date(
-      Date.parse('2026-12-03') + puzzles.length * 86_400_000
+      Date.parse('2026-12-08') + puzzles.length * 86_400_000
     )
       .toISOString()
       .slice(0, 10);
-    assert.equal(puzzleFor('2026-12-03').puzzle, puzzleFor(later).puzzle);
+    assert.equal(puzzleFor('2026-12-08').puzzle, puzzleFor(later).puzzle);
   });
 });

@@ -19,7 +19,7 @@ export const puzzles: Puzzle[] = [...handmade, ...generated].map((p) =>
   withBookDecoys(p, book)
 );
 
-export const LAUNCH_DATE = '2026-12-03';
+export const LAUNCH_DATE = '2026-12-08';
 
 // Puzzles change at midnight UTC.
 export const dayKey = (now: Date): string => now.toISOString().slice(0, 10);
